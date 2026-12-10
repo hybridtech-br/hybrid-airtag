@@ -2,45 +2,45 @@
 
 [![Validate](https://github.com/hybridtech-br/hybrid-airtag/actions/workflows/validate.yml/badge.svg)](https://github.com/hybridtech-br/hybrid-airtag/actions/workflows/validate.yml)
 
-**Hybrid AirTag** is an experimental Home Assistant custom integration intended to expose Apple Find My accessory information, including AirTags.
+**Hybrid AirTag** is an experimental Home Assistant custom integration for Apple Find My accessories.
 
-> **Development status:** initial scaffold (0.1.0). Apple account authentication, accessory-key acquisition/import, and live AirTag entities are not implemented. Do not install this version expecting AirTag tracking.
+> **Development status: 0.2.0 alpha.** This version implements Apple account login, supported two-factor challenges, accessory JSON import, Find My report polling, and Home Assistant device tracker entities. It has not yet been validated against a real Apple account and AirTag.
 
-## Find My implementation assessment
+## Important requirements and limitations
 
-The current integration adapter is designed against the public async API of [FindMy.py](https://github.com/malmeloo/FindMy.py), pinned to findmy 0.10.2.
+- For official AirTags, FindMy.py currently requires a compatible Mac to extract the accessory decryption data from the Find My keychain. The Home Assistant host cannot perform this extraction by itself.
+- Export the accessory JSON on macOS using the documented FindMy.py procedure, then paste its complete contents into the integration setup form.
+- The Apple account used by the integration must have been used to sign in to an Apple device at least once.
+- FindMy.py currently documents SMS and trusted-device 2FA. Passkey-only Apple account authentication is not supported by the library.
+- AirTags are not GPS trackers. Location reports depend on nearby Apple devices in the Find My network and may be delayed or unavailable.
+- The integration stores the serialized Apple session and accessory key material in Home Assistant config-entry storage. Protect your Home Assistant configuration directory and backups as sensitive data.
 
-The library can restore an async Apple account session, query Find My location reports, decrypt reports for supplied accessory keys, and serialize updated account/accessory state. It is cross-platform and does not require a Mac merely to query reports.
+## Setup
 
-**Important limitation:** the upstream documentation states that extracting the decryption keys for official accessories (such as AirTags) currently requires access to compatible macOS hardware. Therefore, this library alone does not complete the AirTag onboarding process. Key acquisition must be designed and validated separately before Apple login is implemented.
+1. On a compatible Mac, install FindMy.py 0.10.2 and follow its official instructions to export the accessory JSON:
+   https://docs.mikealmel.ooo/FindMy.py/getstarted/02-fetching.html
+2. In Home Assistant, install Hybrid AirTag through HACS and restart Home Assistant.
+3. Add the integration under **Settings → Devices & services**.
+4. Enter your Apple ID, password, and paste the exported accessory JSON.
+5. Complete the Apple verification challenge if requested.
 
-The library is actively maintained but is still in the 0.x series; pinning the version and reviewing release notes before upgrades is intentional. Its latest published release includes a fix for an Apple authentication failure and restores TLS certificate verification.
-
-## Planned capabilities
-
-- Apple Account authentication and supported two-factor methods.
-- Safe import and storage of Find My accessory keys.
-- Location report polling and decryption through FindMy.py.
-- Home Assistant device trackers and diagnostic sensors.
-- Configurable polling, diagnostics, translations, and automated tests.
-
-Location availability depends on Apple's Find My network. AirTags are not continuous GPS trackers; reports can be delayed or unavailable.
-
-## Installation (future)
-
-Once a tested release is available:
-1. Open HACS.
-2. Add the repository URL https://github.com/hybridtech-br/hybrid-airtag as a custom **Integration** repository.
-3. Install **Hybrid AirTag**.
-4. Restart Home Assistant and add the integration under **Settings → Devices & services**.
+The integration creates a device tracker for each imported accessory. The entity exposes the last reported coordinates and report metadata.
 
 ## Development
 
-See CONTRIBUTING.md for the Windows 11 development setup.
+Run checks with:
+
+```bash
+pip install -e ".[dev]"
+ruff check .
+ruff format --check .
+python -m compileall -q custom_components
+pytest
+```
 
 ## Security
 
-Never commit Apple passwords, 2FA codes, session cookies, private keys, exported key files, or personal location data. Find My accessory state contains sensitive cryptographic material. Protect Home Assistant configuration and backups.
+Never commit Apple passwords, verification codes, account session JSON, accessory JSON, private keys, or personal location data. Do not paste accessory JSON into public issues. Protect Home Assistant backups.
 
 ## Disclaimer
 
