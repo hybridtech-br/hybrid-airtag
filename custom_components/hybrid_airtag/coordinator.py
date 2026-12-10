@@ -50,7 +50,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         from findmy import FindMyAccessory
 
         accessories = [
-            FindMyAccessory.from_json(item) for item in self._accessories
+            FindMyAccessory.from_json(item["state"]) for item in self._accessories
         ]
         try:
             reports = await self._account.fetch_location(accessories)
@@ -61,7 +61,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         updated_accessories = []
         for accessory, state in zip(accessories, self._accessories, strict=True):
             report = reports.get(accessory) if reports else None
-            identifier = accessory.identifier or accessory.name or state["identifier"]
+            identifier = accessory.identifier or state["identifier"]
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
@@ -79,7 +79,13 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     }
                 )
             devices[identifier] = item
-            updated_accessories.append(accessory.to_json())
+            updated_accessories.append(
+                {
+                    "state": accessory.to_json(),
+                    "name": accessory.name or state["name"],
+                    "identifier": identifier,
+                }
+            )
 
         new_data = dict(self.entry.data)
         new_data[CONF_ACCOUNT_STATE] = self._account.to_json()
