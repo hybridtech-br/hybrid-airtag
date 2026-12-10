@@ -1,6 +1,9 @@
 {
   "domain": "hybrid_airtag",
   "name": "Hybrid AirTag",
+  "categories": [
+    "presence_location.trackers"
+  ],
   "codeowners": [],
   "config_flow": true,
   "documentation": "https://github.com/hybridtech-br/hybrid-airtag",
@@ -10,8 +13,5 @@
   "requirements": [
     "findmy==0.10.2"
   ],
-  "version": "0.1.0",
-  "categories": [
-    "presence_location.trackers"
-  ]
+  "version": "0.1.0"
 }
