@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.components.device_tracker import SourceType
-from homeassistant.components.device_tracker.config_entry import TrackerEntity
+from homeassistant.components.device_tracker import SourceType, TrackerEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -64,8 +63,8 @@ class HybridAirTagTracker(
 
     @property
     def available(self) -> bool:
-        """Keep the entity available when Apple has no fresh report."""
-        return self._identifier in self.coordinator.data["devices"]
+        """Reflect coordinator health and accessory registration."""
+        return super().available and self._identifier in self.coordinator.data["devices"]
 
     @property
     def extra_state_attributes(self) -> dict:
