@@ -4,19 +4,26 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
+from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .api import restore_account
+from .const import (
+    CONF_ACCESSORIES,
+    CONF_ACCOUNT_STATE,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, object]]):
-    """Coordinate updates from the Find My service."""
+class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Coordinate authenticated Find My location updates."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, entry) -> None:
         """Initialize the coordinator."""
         super().__init__(
             hass,
@@ -24,11 +31,67 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, object]]):
             name=DOMAIN,
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
+        self.entry = entry
+        self._account = None
+        self._accessories = list(entry.data[CONF_ACCESSORIES])
 
-    async def _async_update_data(self) -> dict[str, object]:
-        """Fetch data.
+    async def async_setup(self) -> None:
+        """Restore the authenticated Apple account."""
+        self._account = await restore_account(
+            self.entry.data[CONF_ACCOUNT_STATE],
+            self.hass.config.path("hybrid_airtag", "anisette.bin"),
+        )
 
-        Apple Find My account setup is intentionally deferred until the key
-        acquisition and authentication design has been validated.
-        """
-        return {"status": "not_configured", "accessories": []}
+    async def _async_update_data(self) -> dict[str, Any]:
+        """Fetch the latest report for each imported accessory."""
+        if self._account is None:
+            raise UpdateFailed("Apple account session is not available")
+
+        from findmy import FindMyAccessory
+
+        accessories = [
+            FindMyAccessory.from_json(item) for item in self._accessories
+        ]
+        try:
+            reports = await self._account.fetch_location(accessories)
+        except Exception as err:
+            raise UpdateFailed("Unable to retrieve Find My reports") from err
+
+        devices: dict[str, dict[str, Any]] = {}
+        updated_accessories = []
+        for accessory, state in zip(accessories, self._accessories, strict=True):
+            report = reports.get(accessory) if reports else None
+            identifier = accessory.identifier or accessory.name or state["identifier"]
+            item: dict[str, Any] = {
+                "name": accessory.name or state["name"],
+                "identifier": identifier,
+                "available": report is not None,
+            }
+            if report is not None:
+                item.update(
+                    {
+                        "latitude": report.latitude,
+                        "longitude": report.longitude,
+                        "timestamp": report.timestamp.isoformat(),
+                        "accuracy": report.horizontal_accuracy,
+                        "confidence": report.confidence,
+                        "status_byte": report.status,
+                    }
+                )
+            devices[identifier] = item
+            updated_accessories.append(accessory.to_json())
+
+        new_data = dict(self.entry.data)
+        new_data[CONF_ACCOUNT_STATE] = self._account.to_json()
+        new_data[CONF_ACCESSORIES] = updated_accessories
+        if new_data != dict(self.entry.data):
+            self.hass.config_entries.async_update_entry(self.entry, data=new_data)
+            self._accessories = updated_accessories
+
+        return {"status": "connected", "devices": devices}
+
+    async def async_shutdown(self) -> None:
+        """Close the Apple session."""
+        if self._account is not None:
+            await self._account.close()
+            self._account = None
