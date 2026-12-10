@@ -3,11 +3,38 @@
     "step": {
       "user": {
         "title": "Hybrid AirTag",
-        "description": "Initial setup. Apple Find My authentication is not available in this development version.",
+        "description": "Configure your Apple account and import the accessory JSON exported by FindMy.py on macOS.",
         "data": {
-          "account_label": "Account label"
+          "account_label": "Account label",
+          "apple_id": "Apple ID",
+          "password": "Apple password",
+          "accessory_json": "AirTag JSON"
+        },
+        "data_description": {
+          "accessory_json": "Paste the complete accessory JSON file. Do not share this file with others."
+        }
+      },
+      "auth_method": {
+        "title": "Apple verification",
+        "description": "Choose where to receive the verification code.",
+        "data": {
+          "method": "Verification method"
+        }
+      },
+      "auth_code": {
+        "title": "Verification code",
+        "description": "Enter the code sent by Apple.",
+        "data": {
+          "code": "Verification code"
         }
       }
+    },
+    "error": {
+      "invalid_accessory_file": "The accessory JSON is invalid or unsupported.",
+      "cannot_connect": "Unable to connect to Apple. Try again.",
+      "authentication_incomplete": "Authentication was not completed.",
+      "no_2fa_methods": "Apple did not provide a supported verification method.",
+      "invalid_auth": "The verification code is invalid or expired."
     },
     "abort": {
       "already_configured": "This integration is already configured."
