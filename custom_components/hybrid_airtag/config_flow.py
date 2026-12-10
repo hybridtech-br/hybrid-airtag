@@ -34,7 +34,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 self._accessories = parse_accessories(user_input["accessory_json"])
-            except (ValueError, TypeError, KeyError):
+            except ValueError, TypeError, KeyError:
                 errors["base"] = "invalid_accessory_file"
             else:
                 try:
@@ -47,9 +47,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     _LOGGER.warning("Apple account authentication could not be started")
                     errors["base"] = "cannot_connect"
                 else:
-                    self._account_label = user_input.get(
-                        CONF_ACCOUNT_LABEL, "Apple Find My"
-                    )
+                    self._account_label = user_input.get(CONF_ACCOUNT_LABEL, "Apple Find My")
                     from findmy import LoginState
 
                     if state == LoginState.LOGGED_IN:
@@ -76,9 +74,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_ACCOUNT_LABEL, default="Apple Find My"): str,
                     vol.Required("apple_id"): str,
                     vol.Required("password"): selector.TextSelector(
-                        selector.TextSelectorConfig(
-                            type=selector.TextSelectorType.PASSWORD
-                        )
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                     ),
                     vol.Required("accessory_json"): selector.TextSelector(
                         selector.TextSelectorConfig(multiline=True)
