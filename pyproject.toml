@@ -8,10 +8,10 @@ version = "0.1.0"
 description = "Home Assistant integration for Apple Find My accessories"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-dependencies = []
+dependencies = ["findmy==0.10.2"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.6", "homeassistant>=2024.1"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.6", "homeassistant>=2026.1"]
 
 [tool.setuptools.packages.find]
 include = ["custom_components*"]
