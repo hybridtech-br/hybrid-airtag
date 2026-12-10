@@ -1,70 +1,56 @@
-"""Small async adapter around the public FindMy.py API.
-
-This module deliberately does not implement Apple login or 2FA. It provides
-the boundary used by the integration once account state and accessory keys
-have been obtained through a separately validated setup flow.
-"""
+"""Async adapter for the FindMy.py library."""
 
 from __future__ import annotations
 
-from datetime import datetime
+import json
+from pathlib import Path
 from typing import Any
 
-
-class FindMyApi:
-    """Adapter for querying and decrypting Find My location reports."""
-
-    def __init__(self, account: Any) -> None:
-        """Store an authenticated FindMy.py account instance."""
-        self._account = account
-
-    @classmethod
-    def from_account_state(
-        cls,
-        account_state: dict[str, Any],
-        anisette_libs_path: str,
-    ) -> FindMyApi:
-        """Restore an existing async account session from serialized state."""
-        from findmy import AsyncAppleAccount
-
-        account = AsyncAppleAccount.from_json(
-            account_state,
-            anisette_libs_path=anisette_libs_path,
-        )
-        return cls(account)
-
-    async def async_fetch_accessory_location(
-        self,
-        accessory_state: dict[str, Any],
-    ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-        """Fetch the newest decrypted location and updated accessory state."""
-        from findmy import FindMyAccessory
-
-        accessory = FindMyAccessory.from_json(accessory_state)
-        report = await self._account.fetch_location(accessory)
-
-        if report is None:
-            return None, accessory.to_json()
-
-        location = {
-            "latitude": report.latitude,
-            "longitude": report.longitude,
-            "timestamp": report.timestamp.isoformat(),
-            "horizontal_accuracy": report.horizontal_accuracy,
-            "confidence": report.confidence,
-            "status": report.status,
-        }
-        return location, accessory.to_json()
-
-    def export_account_state(self) -> dict[str, Any]:
-        """Return serializable account state for secure HA storage."""
-        return self._account.to_json()
-
-    async def async_close(self) -> None:
-        """Close the underlying HTTP/session resources."""
-        await self._account.close()
+from findmy import AsyncAppleAccount, FindMyAccessory, LocalAnisetteProvider
 
 
-def normalize_timestamp(value: datetime) -> str:
-    """Return an ISO-8601 timestamp for Home Assistant."""
-    return value.isoformat()
+def parse_accessories(raw_json: str) -> list[dict[str, Any]]:
+    """Validate one accessory JSON document or a JSON array of documents."""
+    payload = json.loads(raw_json)
+    if isinstance(payload, dict):
+        payload = [payload]
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("accessory_json_invalid")
+
+    accessories: list[dict[str, Any]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            raise ValueError("accessory_json_invalid")
+        accessory = FindMyAccessory.from_json(item)
+        state = accessory.to_json()
+        state["name"] = accessory.name or accessory.identifier or "AirTag"
+        state["identifier"] = accessory.identifier or state["name"]
+        accessories.append(state)
+    return accessories
+
+
+async def create_account(
+    username: str,
+    password: str,
+    anisette_libs_path: str,
+) -> tuple[AsyncAppleAccount, Any]:
+    """Create an Apple account and start the login flow."""
+    provider = LocalAnisetteProvider(libs_path=Path(anisette_libs_path))
+    account = AsyncAppleAccount(provider)
+    try:
+        state = await account.login(username, password)
+    except Exception:
+        await account.close()
+        raise
+    return account, state
+
+
+async def restore_account(
+    state: dict[str, Any],
+    anisette_libs_path: str,
+) -> AsyncAppleAccount:
+    """Restore a previously authenticated Apple account."""
+    return AsyncAppleAccount.from_json(
+        state,
+        anisette_libs_path=anisette_libs_path,
+    )
