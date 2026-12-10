@@ -3,20 +3,47 @@
     "step": {
       "user": {
         "title": "Hybrid AirTag",
-        "description": "Initial setup. Apple Find My authentication is not available in this development version.",
+        "description": "Configure sua conta Apple e importe o JSON do acessório exportado pelo FindMy.py no macOS.",
         "data": {
-          "account_label": "Account label"
+          "account_label": "Identificação da conta",
+          "apple_id": "Apple ID",
+          "password": "Senha da Apple",
+          "accessory_json": "JSON do AirTag"
+        },
+        "data_description": {
+          "accessory_json": "Cole o conteúdo completo do arquivo JSON do acessório. Não envie esse arquivo a terceiros."
+        }
+      },
+      "auth_method": {
+        "title": "Verificação da Apple",
+        "description": "Escolha onde deseja receber o código de verificação.",
+        "data": {
+          "method": "Método de verificação"
+        }
+      },
+      "auth_code": {
+        "title": "Código de verificação",
+        "description": "Informe o código enviado pela Apple.",
+        "data": {
+          "code": "Código de verificação"
         }
       }
     },
+    "error": {
+      "invalid_accessory_file": "O JSON do acessório é inválido ou não é compatível.",
+      "cannot_connect": "Não foi possível conectar à Apple. Tente novamente.",
+      "authentication_incomplete": "A autenticação não foi concluída.",
+      "no_2fa_methods": "A Apple não disponibilizou um método de verificação compatível.",
+      "invalid_auth": "O código de verificação é inválido ou expirou."
+    },
     "abort": {
-      "already_configured": "This integration is already configured."
+      "already_configured": "Esta integração já está configurada."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Hybrid AirTag options",
+        "title": "Opções do Hybrid AirTag",
         "data": {}
       }
     }
