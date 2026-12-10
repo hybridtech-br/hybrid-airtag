@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hybrid AirTag",
+        "description": "Configuração inicial. A autenticação do Apple Buscar ainda não está disponível nesta versão de desenvolvimento.",
+        "data": {
+          "account_label": "Identificação da conta"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Esta integração já está configurada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções do Hybrid AirTag",
+        "data": {}
+      }
+    }
+  }
+}
