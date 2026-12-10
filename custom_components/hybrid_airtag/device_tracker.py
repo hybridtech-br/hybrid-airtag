@@ -26,8 +26,7 @@ async def async_setup_entry(
 
 
 class HybridAirTagTracker(
-    CoordinatorEntity[HybridAirTagCoordinator],
-    TrackerEntity,
+    CoordinatorEntity[HybridAirTagCoordinator], TrackerEntity
 ):
     """Represent an AirTag using its latest Find My report."""
 
@@ -64,7 +63,10 @@ class HybridAirTagTracker(
     @property
     def available(self) -> bool:
         """Reflect coordinator health and accessory registration."""
-        return super().available and self._identifier in self.coordinator.data["devices"]
+        return (
+            super().available
+            and self._identifier in self.coordinator.data["devices"]
+        )
 
     @property
     def extra_state_attributes(self) -> dict:
