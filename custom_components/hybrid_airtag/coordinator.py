@@ -52,17 +52,13 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         from findmy import FindMyAccessory
 
-        accessories = [
-            FindMyAccessory.from_json(item["state"]) for item in self._accessories
-        ]
+        accessories = [FindMyAccessory.from_json(item["state"]) for item in self._accessories]
         try:
             reports = await self._account.fetch_location(accessories)
         except Exception as err:
             raise UpdateFailed("Unable to retrieve Find My reports") from err
 
-        previous_devices = (
-            self.data.get("devices", {}) if isinstance(self.data, dict) else {}
-        )
+        previous_devices = self.data.get("devices", {}) if isinstance(self.data, dict) else {}
         devices: dict[str, dict[str, Any]] = {}
         updated_accessories = []
         for accessory, state in zip(accessories, self._accessories, strict=True):
