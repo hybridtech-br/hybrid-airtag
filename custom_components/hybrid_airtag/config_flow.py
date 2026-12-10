@@ -8,14 +8,10 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 
 from .api import create_account, parse_accessories
-from .const import (
-    CONF_ACCESSORIES,
-    CONF_ACCOUNT_LABEL,
-    CONF_ACCOUNT_STATE,
-    DOMAIN,
-)
+from .const import CONF_ACCESSORIES, CONF_ACCOUNT_LABEL, CONF_ACCOUNT_STATE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,17 +74,15 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(CONF_ACCOUNT_LABEL, default="Apple Find My"): str,
                     vol.Required("apple_id"): str,
-                    vol.Required("password"): str,
-                    vol.Required("accessory_json"): str,
+                    vol.Required("password"): selector.TextSelector(
+                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                    ),
+                    vol.Required("accessory_json"): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
                 }
             ),
             errors=errors,
-            description_placeholders={
-                "instructions": (
-                    "Cole o conteúdo JSON exportado pelo FindMy.py no Mac. "
-                    "A senha Apple é usada apenas durante esta autenticação."
-                )
-            },
         )
 
     async def async_step_auth_method(self, user_input: dict | None = None):
@@ -99,7 +93,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 index = int(user_input["method"])
                 self._selected_method = self._methods[index]
                 await self._selected_method.request()
-            except (ValueError, IndexError, Exception):
+            except Exception:
                 errors["base"] = "cannot_connect"
             else:
                 return await self.async_step_auth_code()
@@ -136,7 +130,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_create_authenticated_entry(self):
-        """Persist only the authenticated session and accessory state."""
+        """Persist the authenticated session and accessory state."""
         account_state = self._account.to_json()
         await self._account.close()
         self._account = None
@@ -149,23 +143,6 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_ACCESSORIES: self._accessories,
             },
         )
-
-    async def async_step_import(self, user_input: dict | None = None):
-        """Reserved for future accessory imports into an existing entry."""
-        return self.async_abort(reason="not_supported")
-
-    async def async_step_reauth(self, user_input: dict | None = None):
-        """Reauthentication is not yet supported."""
-        return self.async_abort(reason="reauth_not_supported")
-
-    async def async_step_reconfigure(self, user_input: dict | None = None):
-        """Reconfiguration is not yet supported."""
-        return self.async_abort(reason="reconfigure_not_supported")
-
-    async def async_on_unload(self) -> None:
-        """Close a pending Apple session if the flow is abandoned."""
-        if self._account is not None:
-            await self._account.close()
 
     @staticmethod
     @callback
