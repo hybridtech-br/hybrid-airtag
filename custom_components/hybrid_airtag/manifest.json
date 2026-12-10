@@ -1,0 +1,12 @@
+{
+  "domain": "hybrid_airtag",
+  "name": "Hybrid AirTag",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/hybridtech-br/hybrid-airtag",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/hybridtech-br/hybrid-airtag/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
