@@ -96,7 +96,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 index = int(user_input["method"])
                 self._selected_method = self._methods[index]
                 await self._selected_method.request()
-            except (IndexError, ValueError, Exception):  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 errors["base"] = "cannot_connect"
             else:
                 return await self.async_step_auth_code()
