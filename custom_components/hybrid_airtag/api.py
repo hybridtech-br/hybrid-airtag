@@ -20,7 +20,7 @@ def parse_accessories(raw_json: str) -> list[dict[str, Any]]:
     accessories: list[dict[str, Any]] = []
     for item in payload:
         if not isinstance(item, dict):
-            raise ValueError("accessory_json_invalid")
+            raise TypeError("accessory_json_invalid")
         accessory = FindMyAccessory.from_json(item)
         accessories.append(
             {
