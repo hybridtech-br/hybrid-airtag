@@ -7,7 +7,10 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+)
 
 from .api import restore_account
 from .const import (
@@ -57,15 +60,19 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:
             raise UpdateFailed("Unable to retrieve Find My reports") from err
 
+        previous_devices = (
+            self.data.get("devices", {}) if isinstance(self.data, dict) else {}
+        )
         devices: dict[str, dict[str, Any]] = {}
         updated_accessories = []
         for accessory, state in zip(accessories, self._accessories, strict=True):
             report = reports.get(accessory) if reports else None
             identifier = accessory.identifier or state["identifier"]
+            previous = previous_devices.get(identifier, {})
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
-                "available": report is not None,
+                "available": report is not None or previous.get("latitude") is not None,
             }
             if report is not None:
                 item.update(
@@ -78,6 +85,19 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "status_byte": report.status,
                     }
                 )
+            else:
+                for key in (
+                    "latitude",
+                    "longitude",
+                    "timestamp",
+                    "accuracy",
+                    "confidence",
+                    "status_byte",
+                ):
+                    if key in previous:
+                        item[key] = previous[key]
+                item["location_is_stale"] = bool(previous.get("latitude") is not None)
+
             devices[identifier] = item
             updated_accessories.append(
                 {
