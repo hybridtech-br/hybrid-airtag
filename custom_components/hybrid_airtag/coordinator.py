@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
+from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN
+from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,12 +22,13 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, object]]):
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(seconds=300),
+            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
 
     async def _async_update_data(self) -> dict[str, object]:
         """Fetch data.
 
-        Apple Find My connectivity is intentionally not implemented in this scaffold.
+        Apple Find My account setup is intentionally deferred until the key
+        acquisition and authentication design has been validated.
         """
         return {"status": "not_configured", "accessories": []}
