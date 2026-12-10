@@ -43,7 +43,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         user_input["password"],
                         self.hass.config.path("hybrid_airtag", "anisette.bin"),
                     )
-                except Exception:
+                except Exception:  # noqa: BLE001
                     _LOGGER.warning("Apple account authentication could not be started")
                     errors["base"] = "cannot_connect"
                 else:
@@ -57,7 +57,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     if state == LoginState.REQUIRE_2FA:
                         try:
                             self._methods = list(await self._account.get_2fa_methods())
-                        except Exception:
+                        except Exception:  # noqa: BLE001
                             await self._account.close()
                             self._account = None
                             errors["base"] = "cannot_connect"
@@ -93,7 +93,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 index = int(user_input["method"])
                 self._selected_method = self._methods[index]
                 await self._selected_method.request()
-            except Exception:
+            except Exception:  # noqa: BLE001
                 errors["base"] = "cannot_connect"
             else:
                 return await self.async_step_auth_code()
@@ -116,7 +116,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 from findmy import LoginState
 
                 state = await self._selected_method.submit(user_input["code"])
-            except Exception:
+            except Exception:  # noqa: BLE001
                 errors["base"] = "invalid_auth"
             else:
                 if state == LoginState.LOGGED_IN:
