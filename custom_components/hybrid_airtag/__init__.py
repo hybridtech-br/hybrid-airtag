@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 
-from .const import PLATFORMS
+from .const import DOMAIN, PLATFORMS
 from .coordinator import HybridAirTagCoordinator
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type HybridAirTagConfigEntry = ConfigEntry[HybridAirTagCoordinator]
 
