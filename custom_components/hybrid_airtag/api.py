@@ -22,10 +22,13 @@ def parse_accessories(raw_json: str) -> list[dict[str, Any]]:
         if not isinstance(item, dict):
             raise ValueError("accessory_json_invalid")
         accessory = FindMyAccessory.from_json(item)
-        state = accessory.to_json()
-        state["name"] = accessory.name or accessory.identifier or "AirTag"
-        state["identifier"] = accessory.identifier or state["name"]
-        accessories.append(state)
+        accessories.append(
+            {
+                "state": accessory.to_json(),
+                "name": accessory.name or accessory.identifier or "AirTag",
+                "identifier": accessory.identifier or accessory.name or "AirTag",
+            }
+        )
     return accessories
 
 
@@ -35,6 +38,7 @@ async def create_account(
     anisette_libs_path: str,
 ) -> tuple[AsyncAppleAccount, Any]:
     """Create an Apple account and start the login flow."""
+    Path(anisette_libs_path).parent.mkdir(parents=True, exist_ok=True)
     provider = LocalAnisetteProvider(libs_path=Path(anisette_libs_path))
     account = AsyncAppleAccount(provider)
     try:
