@@ -58,14 +58,15 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         try:
                             self._methods = list(await self._account.get_2fa_methods())
                         except Exception:  # noqa: BLE001
-                            await self._account.close()
-                            self._account = None
+                            await self._close_account()
                             errors["base"] = "cannot_connect"
                         else:
                             if self._methods:
                                 return await self.async_step_auth_method()
+                            await self._close_account()
                             errors["base"] = "no_2fa_methods"
                     else:
+                        await self._close_account()
                         errors["base"] = "authentication_incomplete"
 
         return self.async_show_form(
@@ -75,7 +76,9 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_ACCOUNT_LABEL, default="Apple Find My"): str,
                     vol.Required("apple_id"): str,
                     vol.Required("password"): selector.TextSelector(
-                        selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
                     ),
                     vol.Required("accessory_json"): selector.TextSelector(
                         selector.TextSelectorConfig(multiline=True)
@@ -93,7 +96,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 index = int(user_input["method"])
                 self._selected_method = self._methods[index]
                 await self._selected_method.request()
-            except Exception:  # noqa: BLE001
+            except (IndexError, ValueError, Exception):  # noqa: BLE001
                 errors["base"] = "cannot_connect"
             else:
                 return await self.async_step_auth_code()
@@ -129,11 +132,16 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def _close_account(self) -> None:
+        """Close the temporary Apple session after an unsuccessful flow."""
+        if self._account is not None:
+            await self._account.close()
+            self._account = None
+
     async def _async_create_authenticated_entry(self):
         """Persist the authenticated session and accessory state."""
         account_state = self._account.to_json()
-        await self._account.close()
-        self._account = None
+        await self._close_account()
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
