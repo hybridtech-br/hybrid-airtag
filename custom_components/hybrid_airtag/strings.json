@@ -11,7 +11,7 @@
           "accessory_json": "JSON do AirTag"
         },
         "data_description": {
-          "accessory_json": "Cole o conteúdo completo do arquivo JSON do acessório. Não envie esse arquivo a terceiros."
+          "accessory_json": "Cole o conteúdo completo do arquivo JSON do acessório. Não compartilhe esse arquivo."
         }
       },
       "auth_method": {
