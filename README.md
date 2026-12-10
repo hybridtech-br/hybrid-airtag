@@ -11,8 +11,13 @@ An experimental Home Assistant custom integration for Apple Find My accessories,
 > [!WARNING]
 > **Development status: 0.2.0 alpha.** Installation through Marketplace has been reported successful, but real Apple account authentication, accessory export, location retrieval and end-to-end operation have not yet been validated. Do not rely on this integration for safety-critical tracking. Review its credential handling before entering real credentials.
 
+## Illustrated installation manual
+
+**[Read the complete step-by-step Installation Manual](INSTALLATION.md)** — beginner-friendly instructions with illustrated screens, Mac accessory export, multiple AirTags, authentication and troubleshooting.
+
 ## Contents
 
+- [Illustrated installation manual](INSTALLATION.md)
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
 - [Installation](#installation)
