@@ -27,6 +27,13 @@
         "data": {
           "code": "Código de verificação"
         }
+      },
+      "reauth_confirm": {
+        "title": "Renovar sessão Apple",
+        "description": "Informe sua senha Apple para renovar a sessão. Seus acessórios serão preservados.",
+        "data": {
+          "password": "Senha da Apple"
+        }
       }
     },
     "error": {
@@ -37,7 +44,8 @@
       "invalid_auth": "O código de verificação é inválido ou expirou."
     },
     "abort": {
-      "already_configured": "Esta integração já está configurada."
+      "already_configured": "Esta integração já está configurada.",
+      "reauth_successful": "Reautenticação concluída."
     }
   },
   "options": {

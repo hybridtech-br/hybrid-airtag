@@ -8,4 +8,4 @@ def test_manifest_has_required_metadata():
     )
     assert manifest["domain"] == "hybrid_airtag"
     assert manifest["config_flow"] is True
-    assert manifest["version"] == "0.2.0"
+    assert manifest["version"] == "0.2.1-beta.2"

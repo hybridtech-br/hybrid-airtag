@@ -9,7 +9,7 @@
 An experimental Home Assistant custom integration for Apple Find My accessories, developed by HYBRID Tecnologia Inteligente.
 
 > [!WARNING]
-> **Development status: 0.2.0 alpha.** Installation through Marketplace has been reported successful, but real Apple account authentication, accessory export, location retrieval and end-to-end operation have not yet been validated. Do not rely on this integration for safety-critical tracking. Review its credential handling before entering real credentials.
+> **Development status: 0.2.1-beta.2 (experimental release candidate).** Installation through Marketplace has been reported successful, but real Apple account authentication, accessory export, location retrieval and end-to-end operation have not yet been validated. Do not rely on this integration for safety-critical tracking. Review its credential handling before entering real credentials.
 
 ## Illustrated installation manual
 
@@ -59,7 +59,7 @@ AirTags broadcast Bluetooth signals rather than independently determining GPS co
 | Python | Python 3.14.x recommended on Mac; FindMy.py 0.10.2 requires >=3.10,<3.15 |
 | Backup | Current, securely stored Home Assistant backup |
 
-A Mac is not needed merely to install the integration. It is needed for the documented official AirTag export procedure, unless you already possess compatible authorized accessory JSON. The intended runtime does not require the Mac to remain online.
+A Mac is not needed merely to install the integration. It is needed for the documented third-party AirTag export procedure, unless you already possess compatible authorized accessory JSON. The intended runtime does not require the Mac to remain online.
 
 ## Installation
 
@@ -112,6 +112,7 @@ Consult the [official FindMy.py accessory export instructions](https://docs.mike
 | macOS 14 or earlier | Built-in export utility documented |
 | macOS 15 Sequoia | Built-in export may work; additional key protection may prevent it |
 | macOS 26 Tahoe | Upstream reports that the required key is protected; no supported direct export documented |
+| macOS 27.2 | Export failed in the project environment; no compatible method validated |
 | Windows, Linux, iOS, iPadOS | No supported direct export of official AirTag accessory data documented |
 
 If the supported export fails, stop. Do not disable macOS security protections. Use a compatible Mac instead. The compatibility information is based on upstream documentation, not a completed Hybrid AirTag test.
@@ -299,9 +300,13 @@ Open **Settings → Devices & services → Hybrid AirTag** and inspect the assoc
 
 Add a native Map card to a dashboard and select the tracker entities after valid coordinates become available. Compare each reported location with Find My and check its freshness. A successful installation or login alone does not establish that tracking works.
 
+The beta validates coordinate ranges and exposes the report `timestamp` and `location_is_stale` attribute. Reports older than 30 minutes, reports with invalid or future timestamps, and retained positions after a missing or invalid report are marked stale. Last known coordinates may remain visible until restart; automations must check freshness and entity availability. The status sensor exposes aggregate recent, stale and missing location counts.
+
+See [CHANGELOG.md](CHANGELOG.md) for release changes and limitations.
+
 ## Adding or removing accessories later
 
-Version 0.2.0 supports importing multiple accessories during initial setup. The current options flow does not implement accessory management. Only one integration configuration is supported by the current unique-ID logic.
+Version 0.2.1-beta.2 supports importing multiple accessories during initial setup. The current options flow does not implement accessory management. Only one integration configuration is supported by the current unique-ID logic.
 
 To change the accessory list, the proposed workaround is to back up the system, retain the authorized original JSON files, remove the existing configuration, and configure it again with the complete desired list. This workaround has not been validated and may affect entity IDs, history and automations.
 
@@ -325,7 +330,7 @@ To change the accessory list, the proposed workaround is to back up the system, 
 
 - Track only your own accessories or those you have explicit authorization to manage.
 - Protect exported JSON, private keys, serialized Apple sessions, location data and backups.
-- The integration stores serialized account state and accessory data in Home Assistant config-entry storage. Do not assume these values are encrypted at rest or that serialized account state excludes credentials.
+- The integration stores serialized account state and accessory data in Home Assistant config-entry storage. Newly serialized account state excludes the Apple password, but retains sensitive session credentials. Existing version-1 entries are migrated; historical backups may retain passwords. Do not assume storage is encrypted at rest.
 - Use a trusted Home Assistant instance and secure network access. Review the implementation before entering real credentials.
 - Never commit or attach credentials, verification codes, accessory JSON or unredacted location data to GitHub issues.
 - Do not disable macOS security protections.

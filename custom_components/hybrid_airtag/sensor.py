@@ -43,5 +43,14 @@ class HybridAirTagStatusSensor(
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Expose the number of imported accessories."""
-        return {"accessory_count": len(self.coordinator.data.get("devices", {}))}
+        """Expose aggregate location availability without individual locations."""
+        devices = self.coordinator.data.get("devices", {})
+        available = [device for device in devices.values() if device.get("available")]
+        stale = sum(bool(device.get("location_is_stale", True)) for device in available)
+        return {
+            "accessory_count": len(devices),
+            "available_count": len(available),
+            "recent_location_count": len(available) - stale,
+            "stale_location_count": stale,
+            "no_location_count": len(devices) - len(available),
+        }

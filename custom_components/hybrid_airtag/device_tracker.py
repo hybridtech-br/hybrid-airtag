@@ -55,20 +55,39 @@ class HybridAirTagTracker(CoordinatorEntity[HybridAirTagCoordinator], TrackerEnt
     @property
     def location_accuracy(self) -> int:
         """Return reported horizontal accuracy."""
-        return int(self._device.get("accuracy", 0))
+        accuracy = self._device.get("accuracy")
+        if (
+            isinstance(accuracy, (int, float))
+            and not isinstance(accuracy, bool)
+            and 0 <= accuracy < float("inf")
+        ):
+            return int(accuracy)
+        return 0
 
     @property
     def available(self) -> bool:
         """Reflect coordinator health and accessory registration."""
-        return super().available and self._identifier in self.coordinator.data["devices"]
+        return (
+            super().available
+            and self._device.get("available", False)
+            and self.latitude is not None
+            and self.longitude is not None
+        )
 
     @property
     def extra_state_attributes(self) -> dict:
         """Expose report metadata without exposing cryptographic keys."""
         return {
-            key: value
-            for key, value in self._device.items()
-            if key not in {"latitude", "longitude", "name", "identifier"}
+            key: self._device[key]
+            for key in (
+                "timestamp",
+                "accuracy",
+                "confidence",
+                "status_byte",
+                "location_is_stale",
+                "available",
+            )
+            if key in self._device
         }
 
     @property
