@@ -6,7 +6,9 @@ import logging
 from datetime import timedelta
 from typing import Any
 
+from findmy.errors import InvalidCredentialsError, UnauthorizedError
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -55,8 +57,14 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         accessories = [FindMyAccessory.from_json(item["state"]) for item in self._accessories]
         try:
             reports = await self._account.fetch_location(accessories)
-        except Exception as err:
-            raise UpdateFailed("Unable to retrieve Find My reports") from err
+        except (UnauthorizedError, InvalidCredentialsError):
+            raise ConfigEntryAuthFailed("Apple session requires reauthentication") from None
+        except ValueError as err:
+            if str(err) == "No username or password specified":
+                raise ConfigEntryAuthFailed("Apple session requires reauthentication") from None
+            raise UpdateFailed("Unable to retrieve Find My reports") from None
+        except Exception:
+            raise UpdateFailed("Unable to retrieve Find My reports") from None
 
         previous_devices = self.data.get("devices", {}) if isinstance(self.data, dict) else {}
         devices: dict[str, dict[str, Any]] = {}
