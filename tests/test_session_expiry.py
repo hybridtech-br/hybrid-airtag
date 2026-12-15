@@ -2,6 +2,7 @@
 
 import importlib.util
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import AsyncMock
@@ -67,3 +68,25 @@ async def test_session_error_classification(coordinator, error, expected):
         await coordinator._async_update_data(instance)
     assert "synthetic" not in str(raised.value)
     assert raised.value.__suppress_context__ is True
+
+
+def test_location_validation(coordinator):
+    # The fixture loads the module directly without registering it.
+    validate = coordinator._async_update_data.__globals__["valid_coordinates"]
+    stale = coordinator._async_update_data.__globals__["location_is_stale"]
+    assert validate(0, 0)
+    assert validate(-90, 180)
+    for latitude, longitude in [
+        (91, 0),
+        (0, -181),
+        (float("nan"), 0),
+        (0, float("inf")),
+        (None, 0),
+        (True, 0),
+    ]:
+        assert not validate(latitude, longitude)
+    now = datetime(2026, 12, 15, tzinfo=UTC)
+    assert not stale(now.isoformat(), now)
+    assert stale((now - timedelta(minutes=31)).isoformat(), now)
+    assert stale((now + timedelta(seconds=1)).isoformat(), now)
+    assert stale(None, now)
