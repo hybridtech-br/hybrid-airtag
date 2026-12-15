@@ -41,7 +41,7 @@ def location_is_stale(timestamp: str | None, now: datetime) -> bool:
     """Flag reports older than two polling intervals or with invalid time."""
     try:
         age = now - datetime.fromisoformat(timestamp)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return True
     return age < timedelta(0) or age > timedelta(seconds=2 * DEFAULT_SCAN_INTERVAL)
 
