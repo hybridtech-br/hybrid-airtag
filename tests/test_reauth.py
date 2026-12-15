@@ -55,7 +55,10 @@ async def test_reauth_preserves_accessories(flow_module, monkeypatch, two_factor
     flow = flow_module.HybridAirTagConfigFlow()
     entry = SimpleNamespace(
         data={
-            "account_state": {"account": {"username": "lab@example.invalid"}},
+            "account_state": {
+                "account": {"username": "lab@example.invalid"},
+                "login": {"data": {"dsid": "123"}},
+            },
             "accessories": [{"identifier": "lab"}],
         }
     )
@@ -69,7 +72,12 @@ async def test_reauth_preserves_accessories(flow_module, monkeypatch, two_factor
     account = SimpleNamespace(
         close=AsyncMock(),
         get_2fa_methods=AsyncMock(return_value=[method]),
-        to_json=Mock(return_value={"account": {"password": "synthetic"}}),
+        to_json=Mock(
+            return_value={
+                "account": {"password": "synthetic"},
+                "login": {"data": {"dsid": "123"}},
+            }
+        ),
     )
     state = LoginState.REQUIRE_2FA if two_factor else LoginState.LOGGED_IN
     create = AsyncMock(return_value=(account, state))
@@ -84,7 +92,10 @@ async def test_reauth_preserves_accessories(flow_module, monkeypatch, two_factor
         method.submit.assert_awaited_once_with("000000")
     assert result == {"type": "abort"}
     flow.async_update_reload_and_abort.assert_called_once_with(
-        entry, data_updates={"account_state": {"account": {"password": None}}}
+        entry,
+        data_updates={
+            "account_state": {"account": {"password": None}, "login": {"data": {"dsid": "123"}}}
+        }
     )
     assert entry.data["accessories"] == [{"identifier": "lab"}]
     account.close.assert_awaited_once()
@@ -118,3 +129,23 @@ async def test_reject_invalid_code(flow_module):
     assert result["errors"] == {"base": "invalid_auth"}
     flow._selected_method.submit.assert_awaited_once_with("000000")
     flow._async_create_authenticated_entry.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_reauth_rejects_different_identity(flow_module):
+    flow = flow_module.HybridAirTagConfigFlow()
+    flow._reauth_entry = SimpleNamespace(
+        data={"account_state": {"login": {"data": {"dsid": "123"}}}}
+    )
+    account = SimpleNamespace(
+        close=AsyncMock(),
+        to_json=Mock(return_value={"login": {"data": {"dsid": "456"}}}),
+    )
+    flow._account = account
+    flow.async_abort = Mock(return_value={"type": "abort"})
+    flow.async_update_reload_and_abort = Mock()
+    assert await flow._async_create_authenticated_entry() == {"type": "abort"}
+    flow.async_abort.assert_called_once_with(reason="invalid_auth")
+    flow.async_update_reload_and_abort.assert_not_called()
+    account.close.assert_awaited_once()
+    assert flow._account is None
