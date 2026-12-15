@@ -95,7 +95,7 @@ async def test_reauth_preserves_accessories(flow_module, monkeypatch, two_factor
         entry,
         data_updates={
             "account_state": {"account": {"password": None}, "login": {"data": {"dsid": "123"}}}
-        }
+        },
     )
     assert entry.data["accessories"] == [{"identifier": "lab"}]
     account.close.assert_awaited_once()
