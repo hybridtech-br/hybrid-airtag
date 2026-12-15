@@ -58,7 +58,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         accessories = [FindMyAccessory.from_json(item["state"]) for item in self._accessories]
         try:
             reports = await self._account.fetch_location(accessories)
-        except (UnauthorizedError, InvalidCredentialsError):
+        except UnauthorizedError, InvalidCredentialsError:
             raise ConfigEntryAuthFailed("Apple session requires reauthentication") from None
         except ValueError as err:
             if str(err) == "No username or password specified":
@@ -79,10 +79,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
                 "available": report is not None
-                or (
-                    previous.get("latitude") is not None
-                    and previous.get("longitude") is not None
-                ),
+                or (previous.get("latitude") is not None and previous.get("longitude") is not None),
             }
             if report is not None:
                 item.update(
