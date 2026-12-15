@@ -64,7 +64,8 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if str(err) == "No username or password specified":
                 raise ConfigEntryAuthFailed("Apple session requires reauthentication") from None
             raise UpdateFailed("Unable to retrieve Find My reports") from None
-        except Exception:
+        # Avoid exposing upstream exception messages containing account data.
+        except Exception:  # noqa: BLE001
             raise UpdateFailed("Unable to retrieve Find My reports") from None
 
         previous_devices = self.data.get("devices", {}) if isinstance(self.data, dict) else {}
@@ -77,7 +78,8 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
-                "available": report is not None or (
+                "available": report is not None
+                or (
                     previous.get("latitude") is not None
                     and previous.get("longitude") is not None
                 ),
