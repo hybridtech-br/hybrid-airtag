@@ -47,3 +47,15 @@ def test_distinct_identifiers_accepted(monkeypatch):
         {"identifier": "LAB-001"}, {"identifier": "LAB-002"},
     ]))
     assert [item["identifier"] for item in result] == ["LAB-001", "LAB-002"]
+
+
+def test_legacy_state_redaction_preserves_original():
+    original = {
+        "account": {"username": "lab@example.invalid", "password": "synthetic"},
+        "session": {"token": "synthetic-token"},
+    }
+    result = api.redact_account_state(original)
+    assert result["account"]["password"] is None
+    assert original["account"]["password"] == "synthetic"
+    assert result["session"] == original["session"]
+    assert api.redact_account_state(result) == result
