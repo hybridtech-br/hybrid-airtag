@@ -181,11 +181,32 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    def _detach_account(self):
+        """Release references to the temporary session and its methods."""
+        account = self._account
+        self._account = None
+        self._methods = []
+        self._selected_method = None
+        return account
+
+    @callback
+    def async_remove(self) -> None:
+        """Release the temporary session when Home Assistant removes the flow."""
+        if (account := self._detach_account()) is not None:
+            self.hass.async_create_task(self._async_close_removed_account(account))
+
+    @staticmethod
+    async def _async_close_removed_account(account) -> None:
+        """Close a removed session without logging sensitive exception details."""
+        try:
+            await account.close()
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Temporary Apple session could not be closed")
+
     async def _close_account(self) -> None:
-        """Close the temporary Apple session after an unsuccessful flow."""
-        if self._account is not None:
-            await self._account.close()
-            self._account = None
+        """Close the temporary Apple session."""
+        if (account := self._detach_account()) is not None:
+            await account.close()
 
     async def _async_create_authenticated_entry(self):
         """Persist the authenticated session and accessory state."""
