@@ -43,9 +43,9 @@ def test_distinct_identifiers_accepted(monkeypatch):
         return accessory
 
     monkeypatch.setattr(api.FindMyAccessory, "from_json", fake_accessory)
-    result = api.parse_accessories(json.dumps([
-        {"identifier": "LAB-001"}, {"identifier": "LAB-002"},
-    ]))
+    result = api.parse_accessories(
+        json.dumps([{"identifier": "LAB-001"}, {"identifier": "LAB-002"}])
+    )
     assert [item["identifier"] for item in result] == ["LAB-001", "LAB-002"]
 
 
@@ -59,3 +59,13 @@ def test_legacy_state_redaction_preserves_original():
     assert original["account"]["password"] == "synthetic"
     assert result["session"] == original["session"]
     assert api.redact_account_state(result) == result
+
+
+def test_session_redaction_does_not_mutate_account_state():
+    account = Mock()
+    original = {"account": {"password": "synthetic"}, "login": {"state": 3}}
+    account.to_json.return_value = original
+    result = api.session_state(account)
+    assert result["account"]["password"] is None
+    assert original["account"]["password"] == "synthetic"
+    assert result["login"] == original["login"]
