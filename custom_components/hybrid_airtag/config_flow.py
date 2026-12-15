@@ -10,7 +10,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .api import create_account, parse_accessories
+from .api import create_account, parse_accessories, session_state
 from .const import CONF_ACCESSORIES, CONF_ACCOUNT_LABEL, CONF_ACCOUNT_STATE, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,6 +90,8 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 index = int(user_input["method"])
+                if not 0 <= index < len(self._methods):
+                    raise ValueError("invalid_method")
                 self._selected_method = self._methods[index]
                 await self._selected_method.request()
             except Exception:  # noqa: BLE001
@@ -136,8 +138,10 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _async_create_authenticated_entry(self):
         """Persist the authenticated session and accessory state."""
-        account_state = self._account.to_json()
-        await self._close_account()
+        try:
+            account_state = session_state(self._account)
+        finally:
+            await self._close_account()
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
