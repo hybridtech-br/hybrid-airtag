@@ -27,6 +27,13 @@
         "data": {
           "code": "Verification code"
         }
+      },
+      "reauth_confirm": {
+        "title": "Renew Apple session",
+        "description": "Enter your Apple password to renew the existing session. Your accessories will be preserved.",
+        "data": {
+          "password": "Apple password"
+        }
       }
     },
     "error": {
@@ -37,7 +44,8 @@
       "invalid_auth": "The verification code is invalid or expired."
     },
     "abort": {
-      "already_configured": "This integration is already configured."
+      "already_configured": "This integration is already configured.",
+      "reauth_successful": "Reauthentication successful."
     }
   },
   "options": {

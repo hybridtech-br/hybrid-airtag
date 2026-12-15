@@ -60,7 +60,12 @@ class HybridAirTagTracker(CoordinatorEntity[HybridAirTagCoordinator], TrackerEnt
     @property
     def available(self) -> bool:
         """Reflect coordinator health and accessory registration."""
-        return super().available and self._identifier in self.coordinator.data["devices"]
+        return (
+            super().available
+            and self._device.get("available", False)
+            and self.latitude is not None
+            and self.longitude is not None
+        )
 
     @property
     def extra_state_attributes(self) -> dict:

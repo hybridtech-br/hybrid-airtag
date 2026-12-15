@@ -6,13 +6,15 @@ import logging
 from datetime import timedelta
 from typing import Any
 
+from findmy.errors import InvalidCredentialsError, UnauthorizedError
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
 
-from .api import restore_account
+from .api import restore_account, session_state
 from .const import (
     CONF_ACCESSORIES,
     CONF_ACCOUNT_STATE,
@@ -32,6 +34,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name=DOMAIN,
+            config_entry=entry,
             update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
         )
         self.entry = entry
@@ -55,8 +58,15 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         accessories = [FindMyAccessory.from_json(item["state"]) for item in self._accessories]
         try:
             reports = await self._account.fetch_location(accessories)
-        except Exception as err:
-            raise UpdateFailed("Unable to retrieve Find My reports") from err
+        except UnauthorizedError, InvalidCredentialsError:
+            raise ConfigEntryAuthFailed("Apple session requires reauthentication") from None
+        except ValueError as err:
+            if str(err) == "No username or password specified":
+                raise ConfigEntryAuthFailed("Apple session requires reauthentication") from None
+            raise UpdateFailed("Unable to retrieve Find My reports") from None
+        # Avoid exposing upstream exception messages containing account data.
+        except Exception:  # noqa: BLE001
+            raise UpdateFailed("Unable to retrieve Find My reports") from None
 
         previous_devices = self.data.get("devices", {}) if isinstance(self.data, dict) else {}
         devices: dict[str, dict[str, Any]] = {}
@@ -68,7 +78,8 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
-                "available": report is not None or previous.get("latitude") is not None,
+                "available": report is not None
+                or (previous.get("latitude") is not None and previous.get("longitude") is not None),
             }
             if report is not None:
                 item.update(
@@ -104,7 +115,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
 
         new_data = dict(self.entry.data)
-        new_data[CONF_ACCOUNT_STATE] = self._account.to_json()
+        new_data[CONF_ACCOUNT_STATE] = session_state(self._account)
         new_data[CONF_ACCESSORIES] = updated_accessories
         if new_data != dict(self.entry.data):
             self.hass.config_entries.async_update_entry(self.entry, data=new_data)
