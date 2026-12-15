@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from findmy.errors import InvalidCredentialsError, UnauthorizedError
@@ -23,6 +23,27 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def valid_coordinates(latitude: Any, longitude: Any) -> bool:
+    """Reject missing, nonnumeric, nonfinite and out-of-range coordinates."""
+    return (
+        isinstance(latitude, (int, float))
+        and not isinstance(latitude, bool)
+        and isinstance(longitude, (int, float))
+        and not isinstance(longitude, bool)
+        and -90 <= latitude <= 90
+        and -180 <= longitude <= 180
+    )
+
+
+def location_is_stale(timestamp: str | None, now: datetime) -> bool:
+    """Flag reports older than two polling intervals or with invalid time."""
+    try:
+        age = now - datetime.fromisoformat(timestamp)
+    except (TypeError, ValueError):
+        return True
+    return age < timedelta(0) or age > timedelta(seconds=2 * DEFAULT_SCAN_INTERVAL)
 
 
 class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -71,6 +92,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         previous_devices = self.data.get("devices", {}) if isinstance(self.data, dict) else {}
         devices: dict[str, dict[str, Any]] = {}
         updated_accessories = []
+        now = datetime.now(UTC)
         for accessory, state in zip(accessories, self._accessories, strict=True):
             report = reports.get(accessory) if reports else None
             identifier = accessory.identifier or state["identifier"]
@@ -78,12 +100,14 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
-                "available": report is not None
-                or (previous.get("latitude") is not None and previous.get("longitude") is not None),
+                "available": False,
+                "location_is_stale": True,
             }
-            if report is not None:
+            if report is not None and valid_coordinates(report.latitude, report.longitude):
                 item.update(
                     {
+                        "available": True,
+                        "location_is_stale": location_is_stale(report.timestamp.isoformat(), now),
                         "latitude": report.latitude,
                         "longitude": report.longitude,
                         "timestamp": report.timestamp.isoformat(),
@@ -92,7 +116,8 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "status_byte": report.status,
                     }
                 )
-            else:
+            elif valid_coordinates(previous.get("latitude"), previous.get("longitude")):
+                item["available"] = True
                 for key in (
                     "latitude",
                     "longitude",
@@ -103,7 +128,6 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 ):
                     if key in previous:
                         item[key] = previous[key]
-                item["location_is_stale"] = bool(previous.get("latitude") is not None)
 
             devices[identifier] = item
             updated_accessories.append(
