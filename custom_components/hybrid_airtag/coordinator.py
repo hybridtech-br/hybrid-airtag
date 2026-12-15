@@ -64,6 +64,11 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_setup(self) -> None:
         """Restore the authenticated Apple account."""
+        identifiers = [item.get("identifier") for item in self._accessories]
+        if any(not isinstance(value, str) or not value.strip() for value in identifiers):
+            raise UpdateFailed("Invalid stored accessory identifier")
+        if len(set(identifiers)) != len(identifiers):
+            raise UpdateFailed("Duplicate stored accessory identifier")
         self._account = await restore_account(
             self.entry.data[CONF_ACCOUNT_STATE],
             self.hass.config.path("hybrid_airtag", "anisette.bin"),
@@ -95,7 +100,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = datetime.now(UTC)
         for accessory, state in zip(accessories, self._accessories, strict=True):
             report = reports.get(accessory) if reports else None
-            identifier = accessory.identifier or state["identifier"]
+            identifier = state["identifier"]
             previous = previous_devices.get(identifier, {})
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
