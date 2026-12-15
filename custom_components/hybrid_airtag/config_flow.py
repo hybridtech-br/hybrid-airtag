@@ -104,17 +104,19 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     user_input["password"],
                     self.hass.config.path("hybrid_airtag", "anisette.bin"),
                 )
+                if state == LoginState.REQUIRE_2FA:
+                    self._methods = list(await self._account.get_2fa_methods())
+            except Exception:  # noqa: BLE001
+                errors["base"] = "cannot_connect"
+            else:
                 if state == LoginState.LOGGED_IN:
                     return await self._async_create_authenticated_entry()
                 if state == LoginState.REQUIRE_2FA:
-                    self._methods = list(await self._account.get_2fa_methods())
                     if self._methods:
                         return await self.async_step_auth_method()
                     errors["base"] = "no_2fa_methods"
                 else:
                     errors["base"] = "authentication_incomplete"
-            except Exception:  # noqa: BLE001
-                errors["base"] = "cannot_connect"
             await self._close_account()
         return self.async_show_form(
             step_id="reauth_confirm",
