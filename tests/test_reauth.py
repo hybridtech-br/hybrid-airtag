@@ -34,9 +34,7 @@ def flow_module(monkeypatch):
             "CONF_ACCOUNT_STATE": "account_state",
             "DOMAIN": "hybrid_airtag",
         },
-        "homeassistant": {
-            "config_entries": SimpleNamespace(ConfigFlow=Flow, OptionsFlow=Flow)},
-        },
+        "homeassistant": {"config_entries": SimpleNamespace(ConfigFlow=Flow, OptionsFlow=Flow)},
         "homeassistant.core": {"callback": lambda fn: fn},
         "homeassistant.helpers": {"selector": selector},
         "voluptuous": {"Schema": Mock(), "Required": lambda key: key, "In": Mock()},
