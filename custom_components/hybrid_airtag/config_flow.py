@@ -95,7 +95,12 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         from findmy import LoginState
 
         errors: dict[str, str] = {}
-        username = self._reauth_entry.data[CONF_ACCOUNT_STATE]["account"]["username"]
+        stored_state = self._reauth_entry.data.get(CONF_ACCOUNT_STATE)
+        account = stored_state.get("account") if isinstance(stored_state, dict) else None
+        username = account.get("username") if isinstance(account, dict) else None
+        if not isinstance(username, str) or not username.strip():
+            await self._close_account()
+            return self.async_abort(reason="invalid_auth")
         if user_input is not None:
             await self._close_account()
             try:
@@ -189,6 +194,12 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         finally:
             await self._close_account()
         if self._reauth_entry is not None:
+            original = self._reauth_entry.data.get(CONF_ACCOUNT_STATE)
+            original_id = self._session_identity(original)
+            if original_id is None or original_id != self._session_identity(account_state):
+                self._methods = []
+                self._selected_method = None
+                return self.async_abort(reason="invalid_auth")
             return self.async_update_reload_and_abort(
                 self._reauth_entry,
                 data_updates={CONF_ACCOUNT_STATE: account_state},
@@ -202,6 +213,18 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_ACCESSORIES: self._accessories,
             },
         )
+
+    @staticmethod
+    def _session_identity(state: dict | None) -> str | None:
+        """Return the server-issued account identifier from a saved session."""
+        login = state.get("login") if isinstance(state, dict) else None
+        data = login.get("data") if isinstance(login, dict) else None
+        dsid = data.get("dsid") if isinstance(data, dict) else None
+        if isinstance(dsid, str) and dsid.strip():
+            return dsid
+        if isinstance(dsid, int) and not isinstance(dsid, bool) and dsid > 0:
+            return str(dsid)
+        return None
 
     @staticmethod
     @callback
