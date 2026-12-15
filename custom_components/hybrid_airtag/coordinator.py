@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
-from .api import restore_account
+from .api import restore_account, session_state
 from .const import (
     CONF_ACCESSORIES,
     CONF_ACCOUNT_STATE,
@@ -68,7 +68,10 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             item: dict[str, Any] = {
                 "name": accessory.name or state["name"],
                 "identifier": identifier,
-                "available": report is not None or previous.get("latitude") is not None,
+                "available": report is not None or (
+                    previous.get("latitude") is not None
+                    and previous.get("longitude") is not None
+                ),
             }
             if report is not None:
                 item.update(
@@ -104,7 +107,7 @@ class HybridAirTagCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
 
         new_data = dict(self.entry.data)
-        new_data[CONF_ACCOUNT_STATE] = self._account.to_json()
+        new_data[CONF_ACCOUNT_STATE] = session_state(self._account)
         new_data[CONF_ACCESSORIES] = updated_accessories
         if new_data != dict(self.entry.data):
             self.hass.config_entries.async_update_entry(self.entry, data=new_data)
