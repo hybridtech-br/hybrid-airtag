@@ -55,7 +55,7 @@ AirTags broadcast Bluetooth signals rather than independently determining GPS co
 | Apple account | Previously used on an Apple device; supported two-factor authentication |
 | Accessories | Your own AirTags or authorized compatible Find My accessories |
 | Mac | Compatible macOS for initial accessory export |
-| Python | A version compatible with FindMy.py 0.10.2 |
+| Python | Python 3.14.x recommended on Mac; FindMy.py 0.10.2 requires >=3.10,<3.15 |
 | Backup | Current, securely stored Home Assistant backup |
 
 A Mac is not needed merely to install the integration. It is needed for the documented official AirTag export procedure, unless you already possess compatible authorized accessory JSON. The intended runtime does not require the Mac to remain online.
@@ -139,32 +139,53 @@ Consult the [official FindMy.py accessory export instructions](https://docs.mike
 
 If the supported export fails, stop. Do not disable macOS security protections. Use a compatible Mac instead. The compatibility information is based on upstream documentation, not a completed Hybrid AirTag test.
 
-### 6. Prepare Python on your Mac
+### 6. Prepare Python 3.14 on your Mac
 
-![Illustrative guide: 07-terminal](docs/images/07-terminal.svg)
+FindMy.py 0.10.2 requires Python 3.10 or newer (below 3.15). This guide standardizes on **Python 3.14.x**. The macOS-provided Python 3.9.6 is incompatible; updating pip alone does not fix this.
 
+![Python 3.14 installation workflow](docs/images/07-terminal.svg)
 
+#### 6.1. Install Python 3.14
 
-Press **Command + Space**, type **Terminal**, and press Return. Check Python:
+1. Open the [official Python downloads for macOS](https://www.python.org/downloads/macos/).
+2. Select the latest stable Python **3.14.x** release offering a **macOS 64-bit universal2 installer**. Check its macOS requirements.
+3. Download the .pkg file, open it, and follow the installer instructions.
+4. If the installer provides an Install Certificates.command shortcut, run it as instructed by the installer.
+5. Close Terminal and reopen it (Command + Space, type Terminal, press Return).
+
+Do not remove or replace the system Python. See the [Python 3.14 macOS guide](https://docs.python.org/3.14/using/mac.html) and [FindMy.py 0.10.2 on PyPI](https://pypi.org/project/findmy/0.10.2/).
+
+#### 6.2. Verify Python
 
 ```bash
-python3 --version
+python3.14 --version
 ```
 
-If necessary, install a compatible Python version from [python.org](https://www.python.org/downloads/macos/).
+Expected: Python 3.14.x. If the command is not found, stop and check the installer and PATH before continuing.
 
-Run these commands one at a time:
+#### 6.3. Create a fresh virtual environment
+
+If a previous virtual environment is active, run `deactivate` first. Use a new environment named .venv314 so an older .venv is preserved. If .venv314 already exists, verify its Python version before reusing it; do not overwrite an incompatible environment.
+
+Run each command separately and stop if any command fails:
 
 ```bash
 umask 077
 mkdir -p ~/HybridAirTag
 cd ~/HybridAirTag
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install findmy==0.10.2
+python3.14 -m venv .venv314
+source .venv314/bin/activate
+python --version
+python -m pip install --upgrade pip
+python -m pip install findmy==0.10.2
+python -m pip show findmy
 ```
 
-The virtual environment isolates the Python dependency. The restrictive file-creation mask helps protect newly created files.
+Expected: Python 3.14.x and FindMy version 0.10.2. Keep the environment active for the following steps. In a new Terminal session, run `cd ~/HybridAirTag` and `source .venv314/bin/activate` again.
+
+If pip reports "No matching distribution found", verify `python --version` and `python -m pip --version` inside the environment. Do not downgrade FindMy.py or change Home Assistant dependencies to work around the error.
+
+The restrictive file-creation mask helps protect new files. Python compatibility does not guarantee macOS key export compatibility. The Python 3.14 procedure still requires end-to-end testing on a real Mac.
 
 ### 7. Export accessory JSON
 
@@ -221,7 +242,7 @@ In Terminal, run:
 
 ```bash
 cd ~/HybridAirTag
-source .venv/bin/activate
+source .venv314/bin/activate
 python3 - <<'PY'
 import json
 from pathlib import Path
@@ -345,7 +366,7 @@ To change the accessory list, the proposed workaround is to back up the system, 
 | Icon missing | Refresh the page; verify the repository image and Marketplace behavior |
 | Incompatible HA version | Check the minimum version before installation |
 | Integration missing after install | Restart and inspect system logs |
-| Python unavailable | Install a compatible Python version |
+| Python unavailable or no matching distribution | Install Python 3.14.x and recreate the virtual environment as described above |
 | Export fails | Check macOS compatibility and upstream instructions |
 | Invalid accessory JSON | Use complete original objects or a valid combined array |
 | Duplicate accessory | Select each accessory only once |
