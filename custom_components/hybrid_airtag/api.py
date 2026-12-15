@@ -67,7 +67,12 @@ async def restore_account(
 
 def session_state(account: AsyncAppleAccount) -> dict[str, Any]:
     """Serialize a session without persisting the Apple password."""
-    state = account.to_json()
-    if isinstance(state.get("account"), dict):
-        state["account"] = {**state["account"], "password": None}
-    return state
+    return redact_account_state(account.to_json())
+
+
+def redact_account_state(state: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of the session state without the stored password."""
+    result = dict(state)
+    if isinstance(result.get("account"), dict):
+        result["account"] = {**result["account"], "password": None}
+    return result
