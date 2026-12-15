@@ -41,9 +41,7 @@ def coordinator(monkeypatch):
         module = ModuleType(name)
         vars(module).update(attrs)
         monkeypatch.setitem(sys.modules, name, module)
-    spec = importlib.util.spec_from_file_location(
-        "expiry_lab.coordinator", root / "coordinator.py"
-    )
+    spec = importlib.util.spec_from_file_location("expiry_lab.coordinator", root / "coordinator.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.HybridAirTagCoordinator
