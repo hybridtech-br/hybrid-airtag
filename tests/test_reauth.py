@@ -89,3 +89,32 @@ async def test_reauth_preserves_accessories(flow_module, monkeypatch, two_factor
     assert entry.data["accessories"] == [{"identifier": "lab"}]
     account.close.assert_awaited_once()
     assert flow._account is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method_index", ["-1", "1", "invalid"])
+async def test_reject_invalid_method(flow_module, method_index):
+    flow = flow_module.HybridAirTagConfigFlow()
+    method = SimpleNamespace(request=AsyncMock())
+    flow._methods = [method]
+    flow.async_show_form = Mock(side_effect=lambda **kwargs: kwargs)
+    flow._async_create_authenticated_entry = AsyncMock()
+    result = await flow.async_step_auth_method({"method": method_index})
+    assert result["step_id"] == "auth_method"
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert flow._selected_method is None
+    method.request.assert_not_awaited()
+    flow._async_create_authenticated_entry.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_reject_invalid_code(flow_module):
+    flow = flow_module.HybridAirTagConfigFlow()
+    flow._selected_method = SimpleNamespace(submit=AsyncMock(return_value=LoginState.REQUIRE_2FA))
+    flow.async_show_form = Mock(side_effect=lambda **kwargs: kwargs)
+    flow._async_create_authenticated_entry = AsyncMock()
+    result = await flow.async_step_auth_code({"code": "000000"})
+    assert result["step_id"] == "auth_code"
+    assert result["errors"] == {"base": "invalid_auth"}
+    flow._selected_method.submit.assert_awaited_once_with("000000")
+    flow._async_create_authenticated_entry.assert_not_awaited()
