@@ -41,9 +41,7 @@ async def test_diagnostics_exports_only_aggregate_fields(diagnostics):
         },
         runtime_data=SimpleNamespace(
             data={
-                "devices": {
-                    "synthetic-id": {"available": True, "latitude": 1.0, "longitude": 2.0}
-                }
+                "devices": {"synthetic-id": {"available": True, "latitude": 1.0, "longitude": 2.0}}
             },
             last_update_success=True,
         ),
