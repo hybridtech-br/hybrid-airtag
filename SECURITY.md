@@ -8,9 +8,10 @@ Accessory JSON files contain private cryptographic material. Account session
 state contains sensitive authentication tokens. Treat both as credentials.
 Never post them in issues, logs, screenshots, or support requests.
 
-The security-hardening branch removes the Apple password from newly serialized
-account state and introduces a migration for existing entries. These changes
-are not released or validated yet. Historical backups may retain passwords.
+The 0.2.1-beta.2 release candidate removes the Apple password from newly
+serialized account state and migrates version-1 entries. Offline regression
+checks passed; live session restoration remains unverified. Historical backups
+may retain passwords.
 
 Home Assistant configuration storage is not an encrypted credential vault
 provided by this integration. Restrict access to the configuration directory,
