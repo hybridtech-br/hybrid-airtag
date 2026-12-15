@@ -19,7 +19,7 @@ _LOGGER = logging.getLogger(__name__)
 class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Configure an Apple account and imported Find My accessories."""
 
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         self._account = None
