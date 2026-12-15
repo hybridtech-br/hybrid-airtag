@@ -27,6 +27,7 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._accessories = []
         self._selected_method = None
         self._account_label = "Apple Find My"
+        self._reauth_entry = None
 
     async def async_step_user(self, user_input: dict | None = None):
         """Collect Apple credentials and accessory key JSON."""
@@ -81,6 +82,47 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     ),
                 }
             ),
+            errors=errors,
+        )
+
+    async def async_step_reauth(self, entry_data: dict):
+        """Start reauthentication for an existing entry."""
+        self._reauth_entry = self._get_reauth_entry()
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict | None = None):
+        """Renew the existing account session without importing accessories."""
+        from findmy import LoginState
+
+        errors: dict[str, str] = {}
+        username = self._reauth_entry.data[CONF_ACCOUNT_STATE]["account"]["username"]
+        if user_input is not None:
+            await self._close_account()
+            try:
+                self._account, state = await create_account(
+                    username,
+                    user_input["password"],
+                    self.hass.config.path("hybrid_airtag", "anisette.bin"),
+                )
+                if state == LoginState.LOGGED_IN:
+                    return await self._async_create_authenticated_entry()
+                if state == LoginState.REQUIRE_2FA:
+                    self._methods = list(await self._account.get_2fa_methods())
+                    if self._methods:
+                        return await self.async_step_auth_method()
+                    errors["base"] = "no_2fa_methods"
+                else:
+                    errors["base"] = "authentication_incomplete"
+            except Exception:  # noqa: BLE001
+                errors["base"] = "cannot_connect"
+            await self._close_account()
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({
+                vol.Required("password"): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
+            }),
             errors=errors,
         )
 
@@ -142,6 +184,11 @@ class HybridAirTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             account_state = session_state(self._account)
         finally:
             await self._close_account()
+        if self._reauth_entry is not None:
+            return self.async_update_reload_and_abort(
+                self._reauth_entry,
+                data_updates={CONF_ACCOUNT_STATE: account_state},
+            )
         await self.async_set_unique_id(DOMAIN)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(
