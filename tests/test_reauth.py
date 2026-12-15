@@ -1,0 +1,93 @@
+"""Offline reauthentication flow tests."""
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from findmy import LoginState
+
+
+class Flow:
+    """Minimal config flow interface."""
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__()
+
+
+@pytest.fixture
+def flow_module(monkeypatch):
+    """Load the actual flow without installing Home Assistant."""
+    root = Path(__file__).resolve().parents[1] / "custom_components" / "hybrid_airtag"
+    selector = SimpleNamespace(
+        TextSelector=Mock(),
+        TextSelectorConfig=Mock(),
+        TextSelectorType=SimpleNamespace(PASSWORD="password"),
+    )
+    modules = {
+        "reauth_lab": {"__path__": [str(root)]},
+        "reauth_lab.const": {
+            "CONF_ACCESSORIES": "accessories",
+            "CONF_ACCOUNT_LABEL": "account_label",
+            "CONF_ACCOUNT_STATE": "account_state",
+            "DOMAIN": "hybrid_airtag",
+        },
+        "homeassistant": {
+            "config_entries": SimpleNamespace(ConfigFlow=Flow, OptionsFlow=Flow)
+        },
+        "homeassistant.core": {"callback": lambda fn: fn},
+        "homeassistant.helpers": {"selector": selector},
+        "voluptuous": {"Schema": Mock(), "Required": lambda key: key, "In": Mock()},
+    }
+    for name, attrs in modules.items():
+        module = ModuleType(name)
+        vars(module).update(attrs)
+        monkeypatch.setitem(sys.modules, name, module)
+    spec = importlib.util.spec_from_file_location("reauth_lab.config_flow", root / "config_flow.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("two_factor", [False, True])
+async def test_reauth_preserves_accessories(flow_module, monkeypatch, two_factor):
+    flow = flow_module.HybridAirTagConfigFlow()
+    entry = SimpleNamespace(
+        data={
+            "account_state": {"account": {"username": "lab@example.invalid"}},
+            "accessories": [{"identifier": "lab"}],
+        }
+    )
+    flow._reauth_entry = entry
+    flow.hass = SimpleNamespace(config=SimpleNamespace(path=Mock(return_value="unused")))
+    flow.async_show_form = Mock(side_effect=lambda **kwargs: kwargs)
+    flow.async_update_reload_and_abort = Mock(return_value={"type": "abort"})
+    method = SimpleNamespace(
+        request=AsyncMock(), submit=AsyncMock(return_value=LoginState.LOGGED_IN)
+    )
+    account = SimpleNamespace(
+        close=AsyncMock(),
+        get_2fa_methods=AsyncMock(return_value=[method]),
+        to_json=Mock(return_value={"account": {"password": "synthetic"}}),
+    )
+    state = LoginState.REQUIRE_2FA if two_factor else LoginState.LOGGED_IN
+    create = AsyncMock(return_value=(account, state))
+    monkeypatch.setattr(flow_module, "create_account", create)
+    result = await flow.async_step_reauth_confirm({"password": "synthetic"})
+    if two_factor:
+        assert result["step_id"] == "auth_method"
+        result = await flow.async_step_auth_method({"method": "0"})
+        assert result["step_id"] == "auth_code"
+        result = await flow.async_step_auth_code({"code": "000000"})
+        method.request.assert_awaited_once()
+        method.submit.assert_awaited_once_with("000000")
+    assert result == {"type": "abort"}
+    flow.async_update_reload_and_abort.assert_called_once_with(
+        entry, data_updates={"account_state": {"account": {"password": None}}}
+    )
+    assert entry.data["accessories"] == [{"identifier": "lab"}]
+    account.close.assert_awaited_once()
+    assert flow._account is None
