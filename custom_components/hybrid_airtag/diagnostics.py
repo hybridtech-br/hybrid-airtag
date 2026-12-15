@@ -17,8 +17,6 @@ async def async_get_config_entry_diagnostics(
         "findmy_version": FINDMY_LIBRARY_VERSION,
         "config_version": entry.version,
         "accessory_count": len(entry.data.get(CONF_ACCESSORIES, [])),
-        "available_count": sum(
-            1 for device in devices.values() if device.get("available") is True
-        ),
+        "available_count": sum(1 for device in devices.values() if device.get("available") is True),
         "last_update_success": getattr(coordinator, "last_update_success", False) is True,
     }
